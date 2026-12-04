@@ -4,6 +4,6 @@
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [{ "source": "**", "destination": "/index.html" }]
   },
-  "firestore": { "rules": "firestore.rules" },
+  "firestore": { "rules": "firebase.rules" },
   "storage": { "rules": "storage.rules" }
 }
