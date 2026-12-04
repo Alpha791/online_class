@@ -12,16 +12,36 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    return onAuthStateChanged(auth, async (u) => {
-      setUser(u);
-      if (u) {
-        const snap = await getDoc(doc(db, "users", u.uid));
-        setProfile(snap.exists() ? { uid: u.uid, ...snap.data() } : null);
-      } else {
+    let active = true;
+
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (!active) return;
+
+      setUser(currentUser);
+      setLoading(true);
+
+      if (!currentUser) {
         setProfile(null);
+        setLoading(false);
+        return;
       }
-      setLoading(false);
+
+      try {
+        const snapshot = await getDoc(doc(db, "users", currentUser.uid));
+        if (!active) return;
+        setProfile(snapshot.exists() ? { uid: currentUser.uid, ...snapshot.data() } : null);
+      } catch (error) {
+        console.error("Unable to load the signed-in user's profile:", error);
+        if (active) setProfile(null);
+      } finally {
+        if (active) setLoading(false);
+      }
     });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   return <Ctx.Provider value={{ user, profile, loading }}>{children}</Ctx.Provider>;
