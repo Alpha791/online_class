@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
+import { HashRouter, Routes, Route, Navigate, Link } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
 import { signOut } from "firebase/auth";
 import { auth } from "./firebase";
@@ -27,18 +27,18 @@ function Nav() {
 function Protected({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <div style={{ padding: 40 }}>Loading…</div>;
-  return user ? children : <Navigate to="/login" />;
+  return user ? children : <Navigate to="/login" replace />;
 }
 
 function AdminOnly({ children }) {
   const { profile } = useAuth();
   if (!profile) return null;
-  return profile.role === "admin" ? children : <Navigate to="/" />;
+  return profile.role === "admin" ? children : <Navigate to="/" replace />;
 }
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <HashRouter>
       <Nav />
       <Routes>
         <Route path="/login" element={<Login />} />
@@ -46,8 +46,8 @@ export default function App() {
         <Route path="/subject/:id" element={<Protected><SubjectView /></Protected>} />
         <Route path="/subject/:id/new" element={<Protected><CreateLesson /></Protected>} />
         <Route path="/admin" element={<Protected><AdminOnly><Admin /></AdminOnly></Protected>} />
-        <Route path="*" element={<Navigate to="/" />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BrowserRouter>
+    </HashRouter>
   );
 }
