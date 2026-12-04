@@ -1,36 +1,62 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function myRole() {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userRole() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
-    function isAdmin() { return signedIn() && myRole() == 'admin'; }
-    function isTeacher() { return signedIn() && myRole() == 'teacher'; }
+
+    function isAdmin() {
+      return signedIn() && userRole() == 'admin';
+    }
+
+    function isTeacher() {
+      return signedIn() && userRole() == 'teacher';
+    }
 
     match /users/{uid} {
-      allow read: if signedIn();
-      allow create: if signedIn() && request.auth.uid == uid;
-      allow update: if signedIn() && (request.auth.uid == uid || isAdmin());
+      // Users can view their own profile; only admins can list/view other profiles.
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      // Public sign-up can only create a student profile, never an admin/teacher profile.
+      allow create: if signedIn()
+                    && request.auth.uid == uid
+                    && request.resource.data.role == 'student'
+                    && request.resource.data.email == request.auth.token.email;
+
+      // Users may edit only their own display name. Admins manage roles and grades.
+      allow update: if isAdmin()
+                    || (signedIn()
+                        && request.auth.uid == uid
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));
+
       allow delete: if isAdmin();
     }
+
     match /subjects/{id} {
       allow read: if signedIn();
       allow create, delete: if isAdmin();
       allow update: if isAdmin() || isTeacher();
     }
+
     match /lessons/{id} {
       allow read: if signedIn();
       allow create, update, delete: if isAdmin() || isTeacher();
     }
+
     match /enrollments/{id} {
       allow read: if signedIn();
       allow create, delete: if isAdmin() || isTeacher();
     }
+
     match /submissions/{id} {
       allow read: if signedIn();
       allow create: if signedIn();
       allow update: if isAdmin() || isTeacher();
+      allow delete: if isAdmin() || isTeacher();
     }
   }
 }
