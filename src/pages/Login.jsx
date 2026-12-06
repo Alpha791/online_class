@@ -3,10 +3,12 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   GoogleAuthProvider,
+  createUserWithEmailAndPassword,
 } from "firebase/auth";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { auth, db } from "../firebase";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -15,6 +17,7 @@ export default function Login() {
   const [err, setErr] = useState("");
   const [mode, setMode] = useState("login");
   const nav = useNavigate();
+  const { refreshProfile } = useAuth();
 
   async function ensureProfile(u, displayName) {
     const ref = doc(db, "users", u.uid);
@@ -35,9 +38,9 @@ export default function Login() {
     setErr("");
     try {
       if (mode === "signup") {
-        const { createUserWithEmailAndPassword } = await import("firebase/auth");
         const cred = await createUserWithEmailAndPassword(auth, email, pw);
         await ensureProfile(cred.user, name);
+        await refreshProfile();
       } else {
         await signInWithEmailAndPassword(auth, email, pw);
       }
@@ -52,6 +55,7 @@ export default function Login() {
     try {
       const cred = await signInWithPopup(auth, new GoogleAuthProvider());
       await ensureProfile(cred.user);
+      await refreshProfile();
       nav("/");
     } catch (e) {
       setErr(e.message);
