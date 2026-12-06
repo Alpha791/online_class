@@ -11,6 +11,26 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  async function refreshProfile() {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      setProfile(null);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const snapshot = await getDoc(doc(db, "users", currentUser.uid));
+      setProfile(snapshot.exists() ? { uid: currentUser.uid, ...snapshot.data() } : null);
+    } catch (error) {
+      console.error("Unable to load the signed-in user's profile:", error);
+      setProfile(null);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   useEffect(() => {
     let active = true;
 
@@ -44,5 +64,9 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  return <Ctx.Provider value={{ user, profile, loading }}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={{ user, profile, loading, refreshProfile }}>
+      {children}
+    </Ctx.Provider>
+  );
 }
