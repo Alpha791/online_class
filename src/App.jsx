@@ -12,12 +12,12 @@ function Nav() {
   const { profile } = useAuth();
   if (!profile) return null;
   return (
-    <nav style={{ background: "white", borderBottom: "1px solid #e5e7eb", padding: "12px 24px", display: "flex", gap: 20, alignItems: "center" }}>
-      <strong>🏫 School Platform</strong>
+    <nav>
+      <strong>✦ Online Class</strong>
       <Link to="/">Dashboard</Link>
-      {profile.role === "admin" && <Link to="/admin">Admin</Link>}
-      <span style={{ marginLeft: "auto", color: "#666" }}>
-        {profile.name} ({profile.role})
+      {profile.role === "admin" && <Link to="/admin">Administration</Link>}
+      <span style={{ marginLeft: "auto", color: "#68758b" }}>
+        {profile.name || "Account"} · {profile.role}
       </span>
       <button className="secondary" onClick={() => signOut(auth)}>Sign out</button>
     </nav>
@@ -25,15 +25,24 @@ function Nav() {
 }
 
 function Protected({ children }) {
-  const { user, loading } = useAuth();
-  if (loading) return <div style={{ padding: 40 }}>Loading…</div>;
-  return user ? children : <Navigate to="/login" replace />;
+  const { user, profile, loading } = useAuth();
+  if (loading) return <div style={{ padding: 40, textAlign: "center" }}>Loading your learning space…</div>;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!profile) {
+    return (
+      <main style={{ maxWidth: 560, margin: "80px auto", padding: 24, textAlign: "center" }}>
+        <h2>Account profile unavailable</h2>
+        <p>Your account is signed in, but its learner profile could not be loaded. Check your connection or contact the school administrator.</p>
+        <button className="secondary" onClick={() => signOut(auth)}>Sign out</button>
+      </main>
+    );
+  }
+  return children;
 }
 
 function AdminOnly({ children }) {
   const { profile } = useAuth();
-  if (!profile) return null;
-  return profile.role === "admin" ? children : <Navigate to="/" replace />;
+  return profile?.role === "admin" ? children : <Navigate to="/" replace />;
 }
 
 export default function App() {
