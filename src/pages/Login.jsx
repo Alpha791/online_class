@@ -7,6 +7,7 @@ import {
 } from "firebase/auth";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { auth, db } from "../firebase";
+import campusBackground from "../campusBackground";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -27,7 +28,7 @@ export default function Login() {
       const profile = {
         name: displayName || u.displayName || u.email?.split("@")[0] || "New User",
         email: u.email,
-        // Privileged teacher access is granted only by an administrator.
+        // Teacher access is granted only after administrator approval.
         role: "student",
         grade: 1,
         createdAt: new Date().toISOString(),
@@ -47,12 +48,9 @@ export default function Login() {
     e.preventDefault();
     setErr("");
     try {
-      let cred;
-      if (mode === "signup") {
-        cred = await createUserWithEmailAndPassword(auth, email, pw);
-      } else {
-        cred = await signInWithEmailAndPassword(auth, email, pw);
-      }
+      const cred = mode === "signup"
+        ? await createUserWithEmailAndPassword(auth, email, pw)
+        : await signInWithEmailAndPassword(auth, email, pw);
       await finishSignIn(cred.user);
     } catch (e) {
       console.error("Sign-in/profile initialization failed:", e);
@@ -82,38 +80,49 @@ export default function Login() {
   }
 
   return (
-    <div style={{ maxWidth: 380, margin: "60px auto", background: "white", padding: 32, borderRadius: 10, boxShadow: "0 2px 10px rgba(0,0,0,0.06)" }}>
-      <h2 style={{ marginBottom: 20 }}>{mode === "login" ? "Sign in" : "Create account"}</h2>
-      <form onSubmit={handleEmail} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {mode === "signup" && (
-          <>
-            <input placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} required />
-            <label htmlFor="account-type">I want to register as</label>
-            <select id="account-type" value={accountType} onChange={(e) => setAccountType(e.target.value)} required>
-              <option value="student">Student / Learner</option>
-              <option value="teacher">Teacher</option>
-            </select>
-            {accountType === "teacher" && (
-              <p style={{ fontSize: 13, color: "#92400e", margin: 0 }}>
-                Teacher registration requires administrator approval before teaching tools are enabled.
-              </p>
-            )}
-          </>
-        )}
-        <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <input type="password" placeholder="Password (6+ chars)" value={pw} onChange={(e) => setPw(e.target.value)} required />
-        <button type="submit">{mode === "login" ? "Sign in" : "Create account"}</button>
-      </form>
-      <button className="secondary" onClick={handleGoogle} style={{ width: "100%", marginTop: 10 }}>
-        Continue with Google
-      </button>
-      <p style={{ marginTop: 16, fontSize: 13, textAlign: "center" }}>
-        {mode === "login" ? "No account?" : "Have an account?"}{" "}
-        <a href="#" onClick={(e) => { e.preventDefault(); setMode(mode === "login" ? "signup" : "login"); setErr(""); }}>
-          {mode === "login" ? "Sign up" : "Sign in"}
-        </a>
-      </p>
-      {err && <p role="alert" style={{ color: "#dc2626", marginTop: 10, fontSize: 13 }}>{err}</p>}
-    </div>
+    <main
+      className="auth-page"
+      style={{ "--campus-background": `url("${campusBackground}")` }}
+    >
+      <section className="auth-card">
+        <div className="auth-brand">✦ ONLINE CLASS</div>
+        <p className="auth-eyebrow">YOUR LEARNING SPACE</p>
+        <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
+        <p className="auth-intro">
+          {mode === "login" ? "Sign in to continue to your classroom." : "Choose how you will use the learning platform."}
+        </p>
+        <form onSubmit={handleEmail}>
+          {mode === "signup" && (
+            <>
+              <label htmlFor="full-name">Full name</label>
+              <input id="full-name" placeholder="Enter your full name" value={name} onChange={(e) => setName(e.target.value)} required />
+              <label htmlFor="account-type">Register as</label>
+              <select id="account-type" value={accountType} onChange={(e) => setAccountType(e.target.value)} required>
+                <option value="student">Student / Learner</option>
+                <option value="teacher">Teacher</option>
+              </select>
+              {accountType === "teacher" && (
+                <p className="teacher-note">Teacher registration requires administrator approval before teaching tools are enabled.</p>
+              )}
+            </>
+          )}
+          <label htmlFor="email">Email address</label>
+          <input id="email" type="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <label htmlFor="password">Password</label>
+          <input id="password" type="password" placeholder="At least 6 characters" value={pw} onChange={(e) => setPw(e.target.value)} required minLength={6} />
+          <button type="submit" className="auth-submit">{mode === "login" ? "Sign in" : "Create account"}</button>
+        </form>
+        <div className="auth-divider"><span>OR</span></div>
+        <button className="secondary auth-google" onClick={handleGoogle}>Continue with Google</button>
+        <p className="auth-switch">
+          {mode === "login" ? "New to Online Class?" : "Already have an account?"}{" "}
+          <a href="#" onClick={(e) => { e.preventDefault(); setMode(mode === "login" ? "signup" : "login"); setErr(""); }}>
+            {mode === "login" ? "Create an account" : "Sign in"}
+          </a>
+        </p>
+        {err && <p role="alert" className="auth-error">{err}</p>}
+      </section>
+      <p className="auth-footer">ONLINE CLASS · LEARN. CONNECT. GROW.</p>
+    </main>
   );
 }
