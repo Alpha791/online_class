@@ -28,12 +28,11 @@ export default function Login() {
       const profile = {
         name: displayName || u.displayName || u.email?.split("@")[0] || "New User",
         email: u.email,
-        // Teacher access is granted only after administrator approval.
-        role: "student",
+        // The selected account type is activated immediately.
+        role: selectedType === "teacher" ? "teacher" : "student",
         grade: 1,
         createdAt: new Date().toISOString(),
       };
-      if (selectedType === "teacher") profile.requestedRole = "teacher";
       await setDoc(ref, profile);
     }
   }
@@ -102,7 +101,6 @@ export default function Login() {
                 <option value="teacher">Teacher</option>
               </select>
               {accountType === "teacher" && (
-                <p className="teacher-note">Teacher registration requires administrator approval before teaching tools are enabled.</p>
               )}
             </>
           )}
