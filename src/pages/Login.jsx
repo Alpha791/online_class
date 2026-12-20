@@ -7,7 +7,6 @@ import {
 } from "firebase/auth";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { auth, db } from "../firebase";
-import campusBackground from "../campusBackground";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -79,10 +78,7 @@ export default function Login() {
   }
 
   return (
-    <main
-      className="auth-page"
-      style={{ "--campus-background": `url("${campusBackground}")` }}
-    >
+    <main className="auth-page">
       <section className="auth-card">
         <div className="auth-brand">✦ ONLINE CLASS</div>
         <p className="auth-eyebrow">YOUR LEARNING SPACE</p>
@@ -100,8 +96,6 @@ export default function Login() {
                 <option value="student">Student / Learner</option>
                 <option value="teacher">Teacher</option>
               </select>
-              {accountType === "teacher" && (
-              )}
             </>
           )}
           <label htmlFor="email">Email address</label>
