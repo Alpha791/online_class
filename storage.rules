@@ -1,35 +1,72 @@
 rules_version = '2';
+
 service firebase.storage {
   match /b/{bucket}/o {
     function signedIn() {
       return request.auth != null;
     }
-    function isAdmin() {
-      return signedIn()
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+
+    function userRole() {
+      return firestore.get(
+        /databases/(default)/documents/users/$(request.auth.uid)
+      ).data.role;
     }
+
+    function isAdmin() {
+      return signedIn() && userRole() == 'admin';
+    }
+
+    function isTeacher() {
+      return signedIn() && userRole() == 'teacher';
+    }
+
     function canManageSubject(subjectId) {
       return isAdmin() || (
-        signedIn()
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'teacher'
-        && firestore.get(/databases/(default)/documents/subjects/$(subjectId)).data.teacherId == request.auth.uid
+        isTeacher()
+        && firestore.get(
+          /databases/(default)/documents/subjects/$(subjectId)
+        ).data.teacherId == request.auth.uid
       );
+    }
+
+    function validLessonFile() {
+      return request.resource.size < 50 * 1024 * 1024
+        && request.resource.contentType.matches(
+          '(application/pdf|image/.*|video/.*)'
+        );
+    }
+
+    function validSubmissionFile() {
+      return request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType.matches(
+          '(application/pdf|image/.*|application/msword|application/vnd.openxmlformats-officedocument.wordprocessingml.document)'
+        );
     }
 
     match /lessons/{subjectId}/{fileName} {
       allow read: if signedIn();
       allow create, update: if canManageSubject(subjectId)
-        && request.resource.size < 50 * 1024 * 1024
-        && request.resource.contentType.matches('(application/pdf|image/.*|video/.*)');
+        && validLessonFile();
       allow delete: if canManageSubject(subjectId);
     }
 
     match /submissions/{studentId}/{fileName} {
-      allow read: if signedIn() && (request.auth.uid == studentId || isAdmin());
+      allow read: if signedIn() && (
+        request.auth.uid == studentId
+        || isAdmin()
+      );
       allow create, update: if signedIn()
         && request.auth.uid == studentId
-        && request.resource.size < 20 * 1024 * 1024;
-      allow delete: if signedIn() && (request.auth.uid == studentId || isAdmin());
+        && validSubmissionFile();
+      allow delete: if signedIn() && (
+        request.auth.uid == studentId
+        || isAdmin()
+      );
+    }
+
+    // Deny access to every object path not explicitly listed above.
+    match /{allPaths=**} {
+      allow read, write: if false;
     }
   }
 }
