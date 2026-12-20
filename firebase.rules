@@ -22,10 +22,9 @@ service cloud.firestore {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create: if signedIn()
         && request.auth.uid == uid
-        && request.resource.data.role == 'student'
+        && request.resource.data.role in ['student', 'teacher']
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'grade', 'createdAt', 'requestedRole'])
-        && (!('requestedRole' in request.resource.data) || request.resource.data.requestedRole == 'teacher');
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'grade', 'createdAt']);
       allow update: if isAdmin()
         || (signedIn() && request.auth.uid == uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));
