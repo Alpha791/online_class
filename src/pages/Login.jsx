@@ -24,7 +24,7 @@ export default function Login() {
     const snap = await getDoc(ref);
     if (!snap.exists()) {
       await setDoc(ref, {
-        name: displayName || u.displayName || "New User",
+        name: displayName || u.displayName || u.email?.split("@")[0] || "New User",
         email: u.email,
         role: "student",
         grade: 1,
@@ -37,16 +37,25 @@ export default function Login() {
     e.preventDefault();
     setErr("");
     try {
+      let cred;
       if (mode === "signup") {
-        const cred = await createUserWithEmailAndPassword(auth, email, pw);
+        cred = await createUserWithEmailAndPassword(auth, email, pw);
         await ensureProfile(cred.user, name);
-        await refreshProfile();
       } else {
-        await signInWithEmailAndPassword(auth, email, pw);
+        cred = await signInWithEmailAndPassword(auth, email, pw);
+        // Older accounts may exist in Authentication without a matching
+        // Firestore users/{uid} profile. Create the default learner profile.
+        await ensureProfile(cred.user);
       }
+      await refreshProfile();
       nav("/");
     } catch (e) {
-      setErr(e.message);
+      console.error("Sign-in/profile initialization failed:", e);
+      setErr(
+        e.code === "permission-denied" || e.code === "firestore/permission-denied"
+          ? "Your account signed in, but Firestore denied access to its learner profile. Publish the repository's firebase.rules in Firebase Console, then try again."
+          : e.message || "Unable to prepare your learner profile. Please try again."
+      );
     }
   }
 
@@ -58,7 +67,12 @@ export default function Login() {
       await refreshProfile();
       nav("/");
     } catch (e) {
-      setErr(e.message);
+      console.error("Google sign-in/profile initialization failed:", e);
+      setErr(
+        e.code === "permission-denied" || e.code === "firestore/permission-denied"
+          ? "Your account signed in, but Firestore denied access to its learner profile. Publish the repository's firebase.rules in Firebase Console, then try again."
+          : e.message || "Unable to prepare your learner profile. Please try again."
+      );
     }
   }
 
@@ -82,7 +96,7 @@ export default function Login() {
           {mode === "login" ? "Sign up" : "Sign in"}
         </a>
       </p>
-      {err && <p style={{ color: "#dc2626", marginTop: 10, fontSize: 13 }}>{err}</p>}
+      {err && <p role="alert" style={{ color: "#dc2626", marginTop: 10, fontSize: 13 }}>{err}</p>}
     </div>
   );
 }
