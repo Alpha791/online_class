@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { collection, addDoc, getDocs, query, where, doc, getDoc } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytes } from "firebase/storage";
 import { db, storage } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 
@@ -46,18 +46,16 @@ export default function CreateLesson() {
     try {
       const snap = await getDocs(query(collection(db, "lessons"), where("subjectId", "==", subjectId)));
       const order = snap.size + 1;
-      let fileUrl = null;
       let filePath = null;
       if (file) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
         filePath = `lessons/${subjectId}/${Date.now()}_${safeName}`;
         const storageRef = ref(storage, filePath);
         await uploadBytes(storageRef, file, { contentType: file.type || "application/octet-stream" });
-        fileUrl = await getDownloadURL(storageRef);
       }
       await addDoc(collection(db, "lessons"), {
         subjectId, title: title.trim(), description: description.trim(),
-        type, content: content.trim(), fileUrl, filePath, order,
+        type, content: content.trim(), filePath, order,
         points: type === "homework" ? Number(points) : null,
         dueDate: type === "homework" && dueDate ? new Date(dueDate).toISOString() : null,
         createdBy: profile.uid, createdAt: new Date().toISOString(),
