@@ -150,7 +150,7 @@ export default function SubjectView() {
           </div>
           <p style={{ whiteSpace: "pre-wrap", marginTop: 14 }}>{h.content}</p>
           <p style={{ color: "#9aa8bd", fontSize: 13 }}>Total marks: {h.points || 100}{due && ` · Due: ${due.toLocaleString()}`}</p>
-          {h.fileUrl && <p><a href={h.fileUrl} target="_blank" rel="noreferrer">Open assignment attachment ↗</a></p>}
+          {(h.filePath || h.fileUrl) && <p>{h.filePath ? <button className="secondary" onClick={() => downloadFile(h.filePath, h.title + "-attachment")}>Download assignment attachment</button> : <a href={h.fileUrl} target="_blank" rel="noreferrer">Open assignment attachment ↗</a>}</p>}
           {profile?.role === "student" && <section style={{ borderTop: "1px solid #33445e", marginTop: 16, paddingTop: 16 }}>
             <h4>Your submission</h4>
             {mine?.status === "graded" ? <p><strong>Marked: {mine.grade}/{h.points || 100}</strong><br/>{mine.feedback || "No written feedback from the teacher."}</p> : <>
@@ -184,7 +184,7 @@ export default function SubjectView() {
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}><h4>Lesson {l.order}: {l.title}</h4>{canEdit && <button className="danger" style={{ marginLeft: "auto", padding: "7px 11px", fontSize: 12 }} onClick={() => handleDelete(l.id)}>Delete</button>}</div>
         {l.description && <p>{l.description}</p>}
         {l.content && <p style={{ whiteSpace: "pre-wrap" }}>{l.content}</p>}
-        {l.fileUrl && <p><a href={l.fileUrl} target="_blank" rel="noreferrer">Open lesson attachment ↗</a></p>}
+        {(l.filePath || l.fileUrl) && <p>{l.filePath ? <button className="secondary" onClick={() => downloadFile(l.filePath, l.title + "-attachment")}>Download lesson attachment</button> : <a href={l.fileUrl} target="_blank" rel="noreferrer">Open lesson attachment ↗</a>}</p>}
       </article>)}
     </main>
   );
