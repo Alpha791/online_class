@@ -15,6 +15,8 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      // Open registration: users may create their own student or teacher profile.
+      // The role is selected during signup and cannot be changed by the account owner.
       allow create: if signedIn()
         && request.auth.uid == uid
         && request.resource.data.role in ['student', 'teacher']
@@ -28,8 +30,16 @@ service cloud.firestore {
 
     match /subjects/{id} {
       allow read: if signedIn();
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      // A teacher creates and owns their own classroom; no admin approval required.
+      allow create: if isTeacher()
+        && request.resource.data.teacherId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name', 'grade', 'teacherId', 'description', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.grade is int;
+      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow update: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid
+        && request.resource.data.teacherId == resource.data.teacherId);
     }
 
     match /lessons/{id} {
