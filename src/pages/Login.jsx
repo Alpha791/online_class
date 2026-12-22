@@ -15,29 +15,28 @@ export default function Login() {
   const [pw, setPw] = useState("");
   const [name, setName] = useState("");
   const [accountType, setAccountType] = useState("student");
+  const [grade, setGrade] = useState("1");
   const [err, setErr] = useState("");
   const [mode, setMode] = useState("login");
   const nav = useNavigate();
   const { refreshProfile } = useAuth();
 
-  async function ensureProfile(u, displayName, selectedType = "student") {
+  async function ensureProfile(u, displayName, selectedType = "student", selectedGrade = 1) {
     const ref = doc(db, "users", u.uid);
     const snap = await getDoc(ref);
     if (!snap.exists()) {
-      const profile = {
+      await setDoc(ref, {
         name: displayName || u.displayName || u.email?.split("@")[0] || "New User",
         email: u.email,
-        // The selected account type is activated immediately.
         role: selectedType === "teacher" ? "teacher" : "student",
-        grade: 1,
+        grade: selectedType === "teacher" ? null : Number(selectedGrade),
         createdAt: new Date().toISOString(),
-      };
-      await setDoc(ref, profile);
+      });
     }
   }
 
   async function finishSignIn(user) {
-    await ensureProfile(user, mode === "signup" ? name : "", mode === "signup" ? accountType : "student");
+    await ensureProfile(user, mode === "signup" ? name : "", accountType, grade);
     await refreshProfile();
     nav("/");
   }
@@ -54,7 +53,7 @@ export default function Login() {
       console.error("Sign-in/profile initialization failed:", e);
       setErr(
         e.code === "permission-denied" || e.code === "firestore/permission-denied"
-          ? "Sign-in succeeded, but Firestore denied profile access. The administrator must publish the latest firebase.rules."
+          ? "Sign-in succeeded, but Firebase denied profile creation. Publish the updated Firestore rules in your Firebase console."
           : e.message || "Unable to prepare your account. Please try again."
       );
     }
@@ -64,14 +63,14 @@ export default function Login() {
     setErr("");
     try {
       const cred = await signInWithPopup(auth, new GoogleAuthProvider());
-      await ensureProfile(cred.user, "", accountType);
+      await ensureProfile(cred.user, mode === "signup" ? name : "", accountType, grade);
       await refreshProfile();
       nav("/");
     } catch (e) {
       console.error("Google sign-in/profile initialization failed:", e);
       setErr(
         e.code === "permission-denied" || e.code === "firestore/permission-denied"
-          ? "Sign-in succeeded, but Firestore denied profile access. The administrator must publish the latest firebase.rules."
+          ? "Sign-in succeeded, but Firebase denied profile creation. Publish the updated Firestore rules in your Firebase console."
           : e.message || "Unable to prepare your account. Please try again."
       );
     }
@@ -96,6 +95,12 @@ export default function Login() {
                 <option value="student">Student / Learner</option>
                 <option value="teacher">Teacher</option>
               </select>
+              {accountType === "student" && <>
+                <label htmlFor="student-grade">Grade</label>
+                <select id="student-grade" value={grade} onChange={(e) => setGrade(e.target.value)}>
+                  {[1,2,3,4,5,6].map((g) => <option key={g} value={g}>Grade {g}</option>)}
+                </select>
+              </>}
             </>
           )}
           <label htmlFor="email">Email address</label>
