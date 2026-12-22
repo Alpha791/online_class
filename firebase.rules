@@ -1,18 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() {
-      return request.auth != null;
-    }
+    function signedIn() { return request.auth != null; }
     function userRole() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
-    function isAdmin() {
-      return signedIn() && userRole() == 'admin';
-    }
-    function isTeacher() {
-      return signedIn() && userRole() == 'teacher';
-    }
+    function isAdmin() { return signedIn() && userRole() == 'admin'; }
+    function isTeacher() { return signedIn() && userRole() == 'teacher'; }
+    function isStudent() { return signedIn() && userRole() == 'student'; }
     function teaches(subjectId) {
       return isTeacher()
         && get(/databases/$(database)/documents/subjects/$(subjectId)).data.teacherId == request.auth.uid;
@@ -39,7 +34,10 @@ service cloud.firestore {
 
     match /lessons/{id} {
       allow read: if signedIn();
-      allow create: if isAdmin() || teaches(request.resource.data.subjectId);
+      allow create: if isAdmin() || (
+        signedIn() && request.resource.data.createdBy == request.auth.uid
+        && teaches(request.resource.data.subjectId)
+      );
       allow update: if isAdmin() || teaches(resource.data.subjectId);
       allow delete: if isAdmin() || teaches(resource.data.subjectId);
     }
@@ -47,16 +45,43 @@ service cloud.firestore {
     match /enrollments/{id} {
       allow read: if signedIn() && (isAdmin() || resource.data.studentId == request.auth.uid
         || teaches(resource.data.subjectId));
-      allow create: if isAdmin() || (signedIn() && request.resource.data.studentId == request.auth.uid);
+      allow create: if isAdmin() || (isStudent() && request.resource.data.studentId == request.auth.uid);
       allow delete: if isAdmin() || teaches(resource.data.subjectId);
       allow update: if isAdmin() || teaches(resource.data.subjectId);
     }
 
     match /submissions/{id} {
-      allow read: if signedIn() && (isAdmin() || resource.data.studentId == request.auth.uid
-        || teaches(resource.data.subjectId));
-      allow create: if signedIn() && request.resource.data.studentId == request.auth.uid;
-      allow update, delete: if isAdmin() || teaches(resource.data.subjectId);
+      // Learners can read only their own work. The subject's teacher and admins
+      // can read submissions for marking; learners cannot read classmates' work.
+      allow read: if signedIn() && (
+        isAdmin() || resource.data.studentId == request.auth.uid
+        || teaches(resource.data.subjectId)
+      );
+      allow create: if isStudent()
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.keys().hasAll([
+          'lessonId', 'subjectId', 'studentId', 'studentName', 'answer',
+          'storagePath', 'fileName', 'status', 'submittedAt',
+          'grade', 'feedback', 'gradedAt', 'gradedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'lessonId', 'subjectId', 'studentId', 'studentName', 'answer',
+          'storagePath', 'fileName', 'status', 'submittedAt',
+          'grade', 'feedback', 'gradedAt', 'gradedBy'
+        ])
+        && request.resource.data.status == 'submitted'
+        && request.resource.data.grade == null
+        && request.resource.data.gradedBy == null
+        && get(/databases/$(database)/documents/lessons/$(request.resource.data.lessonId)).data.subjectId == request.resource.data.subjectId;
+      allow update: if isAdmin() || teaches(resource.data.subjectId)
+        || (isStudent()
+          && resource.data.studentId == request.auth.uid
+          && resource.data.status != 'graded'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'answer', 'storagePath', 'fileName', 'status', 'submittedAt'
+          ])
+          && request.resource.data.status == 'submitted');
+      allow delete: if isAdmin() || teaches(resource.data.subjectId);
     }
   }
 }
