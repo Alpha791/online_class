@@ -2,24 +2,14 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    function signedIn() {
-      return request.auth != null;
-    }
-
+    function signedIn() { return request.auth != null; }
     function userRole() {
       return firestore.get(
         /databases/(default)/documents/users/$(request.auth.uid)
       ).data.role;
     }
-
-    function isAdmin() {
-      return signedIn() && userRole() == 'admin';
-    }
-
-    function isTeacher() {
-      return signedIn() && userRole() == 'teacher';
-    }
-
+    function isAdmin() { return signedIn() && userRole() == 'admin'; }
+    function isTeacher() { return signedIn() && userRole() == 'teacher'; }
     function canManageSubject(subjectId) {
       return isAdmin() || (
         isTeacher()
@@ -28,14 +18,12 @@ service firebase.storage {
         ).data.teacherId == request.auth.uid
       );
     }
-
     function validLessonFile() {
       return request.resource.size < 50 * 1024 * 1024
         && request.resource.contentType.matches(
-          '(application/pdf|image/.*|video/.*)'
+          '(application/pdf|image/.*|video/.*|application/msword|application/vnd.openxmlformats-officedocument.wordprocessingml.document)'
         );
     }
-
     function validSubmissionFile() {
       return request.resource.size < 20 * 1024 * 1024
         && request.resource.contentType.matches(
@@ -45,26 +33,37 @@ service firebase.storage {
 
     match /lessons/{subjectId}/{fileName} {
       allow read: if signedIn();
-      allow create, update: if canManageSubject(subjectId)
-        && validLessonFile();
+      allow create, update: if canManageSubject(subjectId) && validLessonFile();
       allow delete: if canManageSubject(subjectId);
     }
 
-    match /submissions/{studentId}/{fileName} {
+    // Submission files are private to their owner, the assigned subject
+    // teacher, and administrators. They are never exposed through a public URL.
+    match /submissions/{studentId}/{subjectId}/{fileName} {
       allow read: if signedIn() && (
-        request.auth.uid == studentId
-        || isAdmin()
+        request.auth.uid == studentId || canManageSubject(subjectId)
+      );
+      allow create, update: if signedIn()
+        && request.auth.uid == studentId
+        && firestore.get(/databases/(default)/documents/subjects/$(subjectId)).data.grade
+          == firestore.get(/databases/(default)/documents/users/$(studentId)).data.grade
+        && validSubmissionFile();
+      allow delete: if signedIn() && (
+        request.auth.uid == studentId || canManageSubject(subjectId)
+      );
+    }
+
+    // Backward-compatible access for older two-segment submission files:
+    // owner and administrators only.
+    match /submissions/{studentId}/{fileName} {
+      allow read, delete: if signedIn() && (
+        request.auth.uid == studentId || isAdmin()
       );
       allow create, update: if signedIn()
         && request.auth.uid == studentId
         && validSubmissionFile();
-      allow delete: if signedIn() && (
-        request.auth.uid == studentId
-        || isAdmin()
-      );
     }
 
-    // Deny access to every object path not explicitly listed above.
     match /{allPaths=**} {
       allow read, write: if false;
     }
