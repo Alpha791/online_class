@@ -15,7 +15,6 @@ function Nav() {
     <nav>
       <strong>✦ Online Class</strong>
       <Link to="/">Dashboard</Link>
-      {profile.role === "admin" && <Link to="/admin">Administration</Link>}
       <span style={{ marginLeft: "auto", color: "#9aa8bd" }}>
         {profile.name || "Account"} · {profile.role}
       </span>
@@ -32,7 +31,7 @@ function Protected({ children }) {
     return (
       <main className="profile-error">
         <h2>Account profile unavailable</h2>
-        <p>Your account is signed in, but its learner profile could not be loaded. Check your connection or contact the school administrator.</p>
+        <p>Your account is signed in, but its profile could not be loaded or created. Check your connection and confirm that the current Firestore rules are published.</p>
         <button className="secondary" onClick={() => signOut(auth)}>Sign out</button>
       </main>
     );
